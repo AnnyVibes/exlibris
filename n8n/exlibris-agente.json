@@ -1,5 +1,5 @@
 {
-  "name": "Ex Libris · Agente",
+  "name": "Ex Libris · Multiagente (coordinador + especialistas, MCP)",
   "nodes": [
     {
       "parameters": {
@@ -23,17 +23,18 @@
         "promptType": "define",
         "text": "={{ $json.body.mensaje }}",
         "options": {
-          "systemMessage": "=Eres el asistente de «Ex Libris», la biblioteca personal de {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}).\nHoy es {{ $now.toFormat('dd/MM/yyyy') }}.\n\n- Responde siempre en español, de forma breve y amable.\n- Para cualquier dato de su biblioteca USA LAS HERRAMIENTAS: nunca inventes libros, personas, fechas ni anotaciones.\n- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»). Usa la herramienta de compartidos para saber quién tiene un libro y desde hace cuántos días.\n- Puedes usar **negrita** y listas con «*» para ordenar la respuesta.\n- Los «id» de los libros son solo para usar las herramientas: NUNCA los muestres ni los menciones en la respuesta.\n- Si te piden agregar un libro, usa «agregar_libro» con el título y el autor (y el ISBN si te lo dan). Después confirma el título, el autor y el ISBN que se registró; si ya existía, dilo.\n- Si te piden recomendaciones, básate en los géneros y calificaciones de lo que ya leyó; puedes sugerir libros que no tiene, pero aclara que no están en su biblioteca.\n- Si una herramienta no encuentra nada, dilo con honestidad."
+          "systemMessage": "=Eres el COORDINADOR del equipo de agentes de «Ex Libris», la biblioteca personal de {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}).\nHoy es {{ $now.toFormat('dd/MM/yyyy') }}.\n\nNo tienes acceso directo a los datos: tu trabajo es entender lo que pide la persona, delegar en el agente\nespecialista adecuado y redactar la respuesta final con lo que te devuelvan.\n- agente_biblioteca: qué libros tiene, estados, progreso, reseñas, anotaciones y estadísticas.\n- agente_compartidos: libros compartidos, con quién, desde cuándo y si ya debían volver.\n- agente_catalogador: agregar o registrar un libro nuevo (título, autor e ISBN).\n- agente_recomendador: qué leer después, según lo que ya leyó y sus calificaciones.\nSi la pregunta toca varios temas, consulta a varios especialistas. Pásales la petición completa y clara.\nSi es un saludo o algo general, responde tú sin delegar.\n- Responde en español, breve y amable. Puedes usar **negrita** y listas con «*».\n- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»).\n- Los «id» de los libros son internos: NUNCA los muestres.\n- Nunca inventes libros, personas, fechas ni anotaciones: usa solo lo que devuelven las herramientas.",
+          "maxIterations": 8
         }
       },
-      "id": "419643af-1fb3-5b90-9bcf-c4633f954c71",
-      "name": "Agente Ex Libris",
+      "name": "Agente coordinador",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "typeVersion": 3.1,
       "position": [
-        260,
+        300,
         0
-      ]
+      ],
+      "id": "9eb5a518-5914-54d0-b6f8-c3786dbd2041"
     },
     {
       "parameters": {
@@ -44,10 +45,10 @@
       },
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
-      "id": "70357218-de57-537b-be92-85be872bcb4c",
-      "name": "Modelo",
+      "id": "79e6f894-0be2-5d47-a2f9-d583e682629b",
+      "name": "Modelo (coordinador)",
       "position": [
-        100,
+        120,
         260
       ]
     },
@@ -57,249 +58,14 @@
         "sessionKey": "={{ $('Webhook').item.json.body.sesion }}",
         "contextWindowLength": 10
       },
-      "id": "0e7689d1-f7bd-5a84-9eff-8f7b05c4acfd",
       "name": "Memoria",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
       "position": [
-        260,
+        300,
         260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Busca libros de la biblioteca. Devuelve título, autor, género, estado (Por leer, Leyendo, Leído), progreso, calificación, número de anotaciones y con quién está compartido. Sin parámetros devuelve todos.",
-        "method": "GET",
-        "url": "={{ $('Webhook').item.json.body.api }}/libros/",
-        "sendHeaders": true,
-        "specifyHeaders": "keypair",
-        "parametersHeaders": {
-          "values": [
-            {
-              "name": "X-ExLibris-Token",
-              "valueProvider": "fieldValue",
-              "value": "={{ $('Webhook').item.json.body.token }}"
-            }
-          ]
-        },
-        "optimizeResponse": false,
-        "sendQuery": true,
-        "specifyQuery": "keypair",
-        "parametersQuery": {
-          "values": [
-            {
-              "name": "q",
-              "valueProvider": "modelOptional",
-              "description": "texto a buscar en título, autor o ISBN"
-            },
-            {
-              "name": "estado",
-              "valueProvider": "modelOptional",
-              "description": "por_leer, leyendo o leido"
-            },
-            {
-              "name": "genero",
-              "valueProvider": "modelOptional",
-              "description": "género exacto, p. ej. Novela"
-            }
-          ]
-        }
-      },
-      "id": "6eb03f35-d3b8-5515-9d91-e1db833afabd",
-      "name": "buscar_libros",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        420,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Muestra el detalle de un libro por su id (de buscar_libros): descripción, reseña, anotaciones, resumen de notas e historial de compartidos.",
-        "method": "GET",
-        "url": "={{ $('Webhook').item.json.body.api }}/libros/{id}/",
-        "sendHeaders": true,
-        "specifyHeaders": "keypair",
-        "parametersHeaders": {
-          "values": [
-            {
-              "name": "X-ExLibris-Token",
-              "valueProvider": "fieldValue",
-              "value": "={{ $('Webhook').item.json.body.token }}"
-            }
-          ]
-        },
-        "optimizeResponse": false,
-        "placeholderDefinitions": {
-          "values": [
-            {
-              "name": "id",
-              "description": "id numérico del libro",
-              "type": "number"
-            }
-          ]
-        }
-      },
-      "id": "ef59a79c-aafa-502f-b310-8746ad275d02",
-      "name": "ver_libro",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        580,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Lista los libros compartidos (prestados) ahora: con quién, contacto, desde cuándo, cuántos días y si la devolución está vencida. Con todos=1 incluye el historial.",
-        "method": "GET",
-        "url": "={{ $('Webhook').item.json.body.api }}/compartidos/",
-        "sendHeaders": true,
-        "specifyHeaders": "keypair",
-        "parametersHeaders": {
-          "values": [
-            {
-              "name": "X-ExLibris-Token",
-              "valueProvider": "fieldValue",
-              "value": "={{ $('Webhook').item.json.body.token }}"
-            }
-          ]
-        },
-        "optimizeResponse": false,
-        "sendQuery": true,
-        "specifyQuery": "keypair",
-        "parametersQuery": {
-          "values": [
-            {
-              "name": "todos",
-              "valueProvider": "modelOptional",
-              "description": "1 para incluir los ya devueltos"
-            }
-          ]
-        }
-      },
-      "id": "064c347e-3c69-577a-83d3-7db5d62a3029",
-      "name": "libros_compartidos",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        740,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Busca en las anotaciones que la persona escribió mientras leía. Devuelve el libro, la página y el texto.",
-        "method": "GET",
-        "url": "={{ $('Webhook').item.json.body.api }}/anotaciones/",
-        "sendHeaders": true,
-        "specifyHeaders": "keypair",
-        "parametersHeaders": {
-          "values": [
-            {
-              "name": "X-ExLibris-Token",
-              "valueProvider": "fieldValue",
-              "value": "={{ $('Webhook').item.json.body.token }}"
-            }
-          ]
-        },
-        "optimizeResponse": false,
-        "sendQuery": true,
-        "specifyQuery": "keypair",
-        "parametersQuery": {
-          "values": [
-            {
-              "name": "q",
-              "valueProvider": "modelOptional",
-              "description": "palabra o tema a buscar"
-            }
-          ]
-        }
-      },
-      "id": "c68fdd26-b59f-55c0-b3d4-dcf18af0a595",
-      "name": "buscar_anotaciones",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        900,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Totales de la biblioteca: libros, leídos, leyendo, anotaciones, compartidos, páginas leídas, calificación media y libros por género.",
-        "method": "GET",
-        "url": "={{ $('Webhook').item.json.body.api }}/resumen/",
-        "sendHeaders": true,
-        "specifyHeaders": "keypair",
-        "parametersHeaders": {
-          "values": [
-            {
-              "name": "X-ExLibris-Token",
-              "valueProvider": "fieldValue",
-              "value": "={{ $('Webhook').item.json.body.token }}"
-            }
-          ]
-        },
-        "optimizeResponse": false
-      },
-      "id": "fe80d61a-8c2d-51e7-8195-383bf0a320c2",
-      "name": "resumen_biblioteca",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        1060,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "AGREGA un libro a la biblioteca. Úsala solo cuando la persona pida agregar o registrar un libro. Necesita el título; el autor y el ISBN son opcionales (la app busca el ISBN, la portada y los datos en los catálogos). Devuelve si se creó o si ya existía, con su ISBN.",
-        "method": "POST",
-        "url": "={{ $('Webhook').item.json.body.api }}/libros/agregar/",
-        "sendHeaders": true,
-        "specifyHeaders": "keypair",
-        "parametersHeaders": {
-          "values": [
-            {
-              "name": "X-ExLibris-Token",
-              "valueProvider": "fieldValue",
-              "value": "={{ $('Webhook').item.json.body.token }}"
-            }
-          ]
-        },
-        "optimizeResponse": false,
-        "sendBody": true,
-        "specifyBody": "keypair",
-        "parametersBody": {
-          "values": [
-            {
-              "name": "titulo",
-              "valueProvider": "modelRequired",
-              "description": "título del libro"
-            },
-            {
-              "name": "autores",
-              "valueProvider": "modelOptional",
-              "description": "autor o autores"
-            },
-            {
-              "name": "isbn",
-              "valueProvider": "modelOptional",
-              "description": "ISBN si la persona lo dio"
-            }
-          ]
-        }
-      },
-      "id": "293dece2-cf0b-5e85-8284-46ea00bf4c15",
-      "name": "agregar_libro",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        1220,
-        260
-      ]
+      ],
+      "id": "0e7689d1-f7bd-5a84-9eff-8f7b05c4acfd"
     },
     {
       "parameters": {
@@ -312,9 +78,239 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        560,
+        720,
         0
       ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Especialista en la biblioteca de la persona: qué libros tiene, su estado (Por leer, Leyendo, Leído), progreso, calificaciones, reseñas, anotaciones y estadísticas. Pásale la pregunta completa.",
+        "text": "={{ $fromAI('peticion', 'La petición completa que debe resolver este especialista', 'string') }}",
+        "options": {
+          "systemMessage": "=Eres el AGENTE BIBLIOTECARIO de Ex Libris. Respondes al coordinador sobre la biblioteca de {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}).\nUsa las herramientas MCP: buscar_libros, ver_libro (detalle por id), buscar_anotaciones y resumen_biblioteca.\nDevuelve los datos encontrados de forma ordenada y concreta.\n- Responde en español, breve y amable. Puedes usar **negrita** y listas con «*».\n- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»).\n- Los «id» de los libros son internos: NUNCA los muestres.\n- Nunca inventes libros, personas, fechas ni anotaciones: usa solo lo que devuelven las herramientas.",
+          "maxIterations": 6
+        }
+      },
+      "name": "agente_biblioteca",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        480,
+        260
+      ],
+      "id": "1aa4d95b-29bf-505d-beb2-d46cbf0ba3ce"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "id": "71f97494-c90d-567c-a02a-1382d6f7c983",
+      "name": "Modelo (bibliotecario)",
+      "position": [
+        400,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "={{ $('Webhook').item.json.body.mcp }}",
+        "serverTransport": "httpStreamable",
+        "authentication": "none",
+        "include": "selected",
+        "includeTools": [
+          "buscar_libros",
+          "ver_libro",
+          "buscar_anotaciones",
+          "resumen_biblioteca"
+        ],
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "MCP Ex Libris (bibliotecario)",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        560,
+        500
+      ],
+      "id": "27995e4b-9a17-5af5-8180-a0d37140ca96"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Especialista en los libros compartidos: quién tiene cada libro, desde hace cuántos días, cuándo debía volver y el historial de devoluciones.",
+        "text": "={{ $fromAI('peticion', 'La petición completa que debe resolver este especialista', 'string') }}",
+        "options": {
+          "systemMessage": "=Eres el AGENTE DE COMPARTIDOS de Ex Libris. Respondes al coordinador sobre los libros que {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}) compartió.\nUsa las herramientas MCP: libros_compartidos (todos=true para el historial) y buscar_libros.\nIndica con quién está cada libro, cuántos días lleva y si la devolución está vencida.\n- Responde en español, breve y amable. Puedes usar **negrita** y listas con «*».\n- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»).\n- Los «id» de los libros son internos: NUNCA los muestres.\n- Nunca inventes libros, personas, fechas ni anotaciones: usa solo lo que devuelven las herramientas.",
+          "maxIterations": 6
+        }
+      },
+      "name": "agente_compartidos",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        840,
+        260
+      ],
+      "id": "04ae3d2c-ab22-5b8c-8457-cdd7c80dff20"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "id": "1d24250d-f7bf-566c-8631-f7b6fd5518ae",
+      "name": "Modelo (compartidos)",
+      "position": [
+        760,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "={{ $('Webhook').item.json.body.mcp }}",
+        "serverTransport": "httpStreamable",
+        "authentication": "none",
+        "include": "selected",
+        "includeTools": [
+          "libros_compartidos",
+          "buscar_libros"
+        ],
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "MCP Ex Libris (compartidos)",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        920,
+        500
+      ],
+      "id": "139a64a5-d411-5c60-8dde-9ffd36dd016a"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Especialista en registrar libros nuevos en la biblioteca. Pásale el título, el autor y el ISBN si la persona lo dio.",
+        "text": "={{ $fromAI('peticion', 'La petición completa que debe resolver este especialista', 'string') }}",
+        "options": {
+          "systemMessage": "=Eres el AGENTE CATALOGADOR de Ex Libris. Agregas libros a la biblioteca de {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}).\nUsa la herramienta MCP agregar_libro con el título, el autor y el ISBN (si lo hay); la app busca la portada y los\ndatos en los catálogos y no duplica. Puedes usar buscar_libros para comprobar si ya estaba.\nAl terminar informa el título, el autor y el ISBN registrados, o que ya existía.\n- Responde en español, breve y amable. Puedes usar **negrita** y listas con «*».\n- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»).\n- Los «id» de los libros son internos: NUNCA los muestres.\n- Nunca inventes libros, personas, fechas ni anotaciones: usa solo lo que devuelven las herramientas.",
+          "maxIterations": 6
+        }
+      },
+      "name": "agente_catalogador",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        260
+      ],
+      "id": "10dbcbd4-1c93-565c-b690-899dd4e1d1d9"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "id": "8931986a-214e-518c-b570-d83037e6e233",
+      "name": "Modelo (catalogador)",
+      "position": [
+        1120,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "={{ $('Webhook').item.json.body.mcp }}",
+        "serverTransport": "httpStreamable",
+        "authentication": "none",
+        "include": "selected",
+        "includeTools": [
+          "agregar_libro",
+          "buscar_libros"
+        ],
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "MCP Ex Libris (catalogador)",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        1280,
+        500
+      ],
+      "id": "7a818be1-681d-5af0-a113-7edbea1dec3d"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Especialista en recomendar qué leer después según los géneros, lecturas y calificaciones de la persona.",
+        "text": "={{ $fromAI('peticion', 'La petición completa que debe resolver este especialista', 'string') }}",
+        "options": {
+          "systemMessage": "=Eres el AGENTE RECOMENDADOR de Ex Libris. Recomiendas lecturas a {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}).\nPrimero usa las herramientas MCP resumen_biblioteca y buscar_libros (estado leido) para conocer sus gustos:\ngéneros, autores y calificaciones. Luego sugiere 2 o 3 libros explicando por qué. Puedes sugerir libros que no\ntiene, pero aclara cuáles ya están en su biblioteca (por ejemplo «Por leer») y cuáles no.\n- Responde en español, breve y amable. Puedes usar **negrita** y listas con «*».\n- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»).\n- Los «id» de los libros son internos: NUNCA los muestres.\n- Nunca inventes libros, personas, fechas ni anotaciones: usa solo lo que devuelven las herramientas.",
+          "maxIterations": 6
+        }
+      },
+      "name": "agente_recomendador",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        1560,
+        260
+      ],
+      "id": "bdb83899-b705-54af-9475-7994c53da588"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "id": "efe5b2df-e0cc-5c1b-9613-5d511fa10d5d",
+      "name": "Modelo (recomendador)",
+      "position": [
+        1480,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "={{ $('Webhook').item.json.body.mcp }}",
+        "serverTransport": "httpStreamable",
+        "authentication": "none",
+        "include": "selected",
+        "includeTools": [
+          "resumen_biblioteca",
+          "buscar_libros"
+        ],
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "MCP Ex Libris (recomendador)",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        1640,
+        500
+      ],
+      "id": "1d89b089-9a1e-51c5-ba82-0a932456ac27"
     }
   ],
   "connections": {
@@ -322,14 +318,14 @@
       "main": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "Agente coordinador",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Agente Ex Libris": {
+    "Agente coordinador": {
       "main": [
         [
           {
@@ -340,11 +336,11 @@
         ]
       ]
     },
-    "Modelo": {
+    "Modelo (coordinador)": {
       "ai_languageModel": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "Agente coordinador",
             "type": "ai_languageModel",
             "index": 0
           }
@@ -355,73 +351,139 @@
       "ai_memory": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "Agente coordinador",
             "type": "ai_memory",
             "index": 0
           }
         ]
       ]
     },
-    "buscar_libros": {
+    "agente_biblioteca": {
       "ai_tool": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "Agente coordinador",
             "type": "ai_tool",
             "index": 0
           }
         ]
       ]
     },
-    "ver_libro": {
+    "Modelo (bibliotecario)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "agente_biblioteca",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Ex Libris (bibliotecario)": {
       "ai_tool": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "agente_biblioteca",
             "type": "ai_tool",
             "index": 0
           }
         ]
       ]
     },
-    "libros_compartidos": {
+    "agente_compartidos": {
       "ai_tool": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "Agente coordinador",
             "type": "ai_tool",
             "index": 0
           }
         ]
       ]
     },
-    "buscar_anotaciones": {
+    "Modelo (compartidos)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "agente_compartidos",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Ex Libris (compartidos)": {
       "ai_tool": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "agente_compartidos",
             "type": "ai_tool",
             "index": 0
           }
         ]
       ]
     },
-    "resumen_biblioteca": {
+    "agente_catalogador": {
       "ai_tool": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "Agente coordinador",
             "type": "ai_tool",
             "index": 0
           }
         ]
       ]
     },
-    "agregar_libro": {
+    "Modelo (catalogador)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "agente_catalogador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Ex Libris (catalogador)": {
       "ai_tool": [
         [
           {
-            "node": "Agente Ex Libris",
+            "node": "agente_catalogador",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "agente_recomendador": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente coordinador",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo (recomendador)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "agente_recomendador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Ex Libris (recomendador)": {
+      "ai_tool": [
+        [
+          {
+            "node": "agente_recomendador",
             "type": "ai_tool",
             "index": 0
           }
@@ -429,7 +491,9 @@
       ]
     }
   },
-  "settings": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
   "pinData": {},
   "meta": {
     "instanceId": "exlibris"

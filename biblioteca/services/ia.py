@@ -6,13 +6,14 @@ sigue funcionando y solo muestra «IA no disponible».
 
 Webhooks:
   POST {N8N_URL}/exlibris-tarea   {"tarea": "clasificar" | "resumir" | "resena" | "descripcion" | "completar", ...}
-  POST {N8N_URL}/exlibris-agente  {"mensaje", "sesion", "token", "api", "persona"}
+  POST {N8N_URL}/exlibris-agente  {"mensaje", "sesion", "token", "api", "mcp", "persona"}  → multiagente
 """
 
 import json
 import logging
 import re
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -167,27 +168,40 @@ def borrador_resena(libro, calificacion=None):
 
 
 # ------------------------------------------------------------------ agente
-def token_para(usuario):
-    """Token firmado con el id de la persona; las herramientas del agente lo envían a /api/ia/."""
-    return signing.dumps({"u": usuario.pk}, salt=SAL_TOKEN)
+MAX_MINUTOS_TOKEN = 7 * 24 * 60  # un token para Claude Desktop u otro cliente MCP dura como máximo 7 días
+
+
+def token_para(usuario, minutos=None):
+    """Token firmado con el id de la persona; las herramientas del agente lo envían a /api/ia/ o /mcp/.
+
+    Por defecto caduca a los IA_TOKEN_MINUTOS (15); se puede pedir uno más largo para un cliente MCP.
+    """
+    minutos = min(int(minutos or settings.IA_TOKEN_MINUTOS), MAX_MINUTOS_TOKEN)
+    return signing.dumps({"u": usuario.pk, "m": minutos}, salt=SAL_TOKEN)
 
 
 def usuario_de_token(token):
     """Devuelve el id de usuario o None si el token no es válido o caducó."""
     try:
-        datos = signing.loads(token, salt=SAL_TOKEN, max_age=settings.IA_TOKEN_MINUTOS * 60)
-    except signing.BadSignature:
+        datos = signing.loads(token, salt=SAL_TOKEN)  # 1.º se verifica la firma
+        minutos = min(int(datos.get("m") or settings.IA_TOKEN_MINUTOS), MAX_MINUTOS_TOKEN)
+        datos = signing.loads(token, salt=SAL_TOKEN, max_age=minutos * 60)  # 2.º la caducidad
+    except (signing.BadSignature, TypeError, ValueError, AttributeError):
         return None
     return datos.get("u")
 
 
 def preguntar(usuario, mensaje, sesion):
     perfil = getattr(usuario, "perfil", None)
+    token = token_para(usuario)
     respuesta = _llamar("exlibris-agente", {
         "mensaje": mensaje[:2000],
         "sesion": f"exlibris-{usuario.pk}-{sesion}",
-        "token": token_para(usuario),
+        "token": token,
         "api": f"{settings.EXLIBRIS_API_URL}/api/ia",
+        # Servidor MCP que usan los agentes especialistas (el token va en la URL: el nodo MCP de n8n
+        # solo admite credenciales fijas y aquí cada pregunta lleva el token de su persona).
+        "mcp": f"{settings.EXLIBRIS_API_URL}/mcp/?{urlencode({'token': token})}",
         "persona": {
             "nombre": usuario.first_name or usuario.username,
             "tratamiento": perfil.get_tratamiento_display() if perfil else "Lectora",

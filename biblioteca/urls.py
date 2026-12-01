@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import api_ia, views
+from . import api_ia, mcp, views
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
@@ -38,6 +38,7 @@ urlpatterns = [
     path("ia/libros/<int:pk>/resumir/", views.ia_resumir, name="ia_resumir"),
     path("ia/libros/<int:pk>/resena/", views.ia_resena, name="ia_resena"),
     # API para las herramientas del agente (token firmado)
+    path("mcp/", mcp.servidor, name="mcp"),
     path("api/ia/libros/", api_ia.libros, name="api_ia_libros"),
     path("api/ia/libros/<int:pk>/", api_ia.libro, name="api_ia_libro"),
     path("api/ia/libros/agregar/", api_ia.agregar_libro, name="api_ia_agregar"),
