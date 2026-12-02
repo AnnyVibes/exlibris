@@ -6,7 +6,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 commits, revisiones y fusiones de la persona responsable salen con su cuenta de GitHub. El detalle de cada pedido a la
 IA y de la revisión humana está en [AI_LOG.md](AI_LOG.md).
 
+**Nota sobre dos commits.** `fce0f86` («Cambios en la pantalla del asistente») y `71cd314` (su *merge*) los hizo
+Anllelina Varcasia, pero aparecen con el nombre «Rafael Chung» porque se hicieron desde una laptop prestada por un
+amigo (la propia se dañó) y no se cambió su configuración de git. Desde entonces, la revisión y la fusión de los
+pull requests se hacen con la cuenta de GitHub de la persona responsable (AnnyVibes).
+
 ## [Sin publicar]
+
+### Documentación
+- `specs/data-model.md` actualizado: Perfil, resumen de IA, propiedades calculadas, datos que no se guardan e historia de migraciones.
+- Nota de autoría de los commits hechos desde una laptop prestada.
+- La presentación se maneja fuera del repositorio.
 
 ### Agregado
 - `CHANGELOG.md` (este archivo) (#2).
@@ -38,7 +48,7 @@ IA y de la revisión humana está en [AI_LOG.md](AI_LOG.md).
   e ISBN (validados) solo en los campos vacíos.
 - **Escribir con IA**: sinopsis sin spoilers (4.ª y 5.ª tarea del workflow de tareas).
 - Caja «Pregúntale a tu asistente» en el inicio.
-- `COMANDOS.md` con todos los comandos de la terminal; presentación en PowerPoint.
+- `COMANDOS.md` con todos los comandos de la terminal.
 
 ### Cambiado
 - Formulario del libro en bloques (Libro · Edición · Sinopsis) con acciones junto a cada etiqueta.
