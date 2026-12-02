@@ -88,3 +88,11 @@ exlibris/
 ├── CHANGELOG.md            historial de cambios
 └── AI_LOG.md
 ```
+
+## Autoría
+
+Proyecto de **Anllelina Varcasia** (cuenta de GitHub **AnnyVibes**), desarrollado con Claude Code como agente de
+desarrollo. Los commits del agente terminan con `Co-Authored-By: Claude`; la revisión y la fusión de los pull requests
+las hace la autora. Los commits `fce0f86` y `71cd314` aparecen como «Rafael Chung» porque se hicieron desde una laptop
+prestada por un amigo cuando la de la autora se dañó; no se modificó la configuración de git de esa laptop.
+
