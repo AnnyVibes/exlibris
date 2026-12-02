@@ -17,6 +17,7 @@ pull requests se hacen con la cuenta de GitHub de la persona responsable (AnnyVi
 - `specs/data-model.md` actualizado: Perfil, resumen de IA, propiedades calculadas, datos que no se guardan e historia de migraciones.
 - Nota de autoría de los commits hechos desde una laptop prestada.
 - La presentación se maneja fuera del repositorio.
+- `AI_LOG.md` más breve: 21 registros agrupados por tema, con la decisión de la autora en cada uno.
 
 ### Agregado
 - `CHANGELOG.md` (este archivo) (#2).
