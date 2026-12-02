@@ -16,3 +16,6 @@
 | BR-14 | El asistente solo puede agregar libros (no edita ni borra); no duplica (mismo ISBN o título) y el libro entra como «Por leer». | `services/ia.agregar_libro`, `api_ia.agregar_libro` | `test_ia.py` |
 | BR-12 | El agente solo lee la biblioteca de quien pregunta, con un token firmado que caduca en 15 minutos; la API es de solo lectura. | `api_ia.py`, `services/ia.token_para` | `test_ia.py` |
 | BR-13 | Si n8n o el LLM no responden, la app sigue funcionando y lo informa; un resumen anterior no se borra. | `services/ia._llamar`, `ia_resumir` | `test_ia.py` |
+| BR-15 | Cada agente especialista solo tiene las herramientas MCP de su rol (mínimo privilegio): solo el catalogador puede escribir (`agregar_libro`); ningún agente edita ni borra. | `n8n/generar_workflows.py` (`includeTools`), `biblioteca/mcp.py` | `test_mcp.py` |
+| BR-16 | El servidor MCP exige el token firmado de la persona y rechaza un `Origin` fuera de `ALLOWED_HOSTS`; un token para clientes MCP dura como máximo 7 días. | `biblioteca/mcp.py`, `services/ia.usuario_de_token` | `test_mcp.py` |
+| BR-17 | «Completar datos con IA» solo rellena campos vacíos y nada se guarda sin pulsar «Guardar»; el ISBN sugerido se descarta si su dígito de control no es válido. | `services/ia.completar`, `libro_form.html` | `test_libros.py` |

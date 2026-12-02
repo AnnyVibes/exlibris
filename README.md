@@ -14,8 +14,9 @@ conectados a la biblioteca por **MCP** (servidor `/mcp/` de Django).
 | 1 | Biblioteca, escáner, ISBN manual, catálogo, reseñas, anotaciones, préstamos, estadísticas, diseño, pruebas y CI | ✅ |
 | 2 | IA: 5 tareas (clasificar, resumir, reseña, sinopsis, completar datos) y **multiagente** (coordinador + 4 especialistas) con **servidor MCP** (n8n + Gemini/Ollama) | ✅ — ver [`n8n/README.md`](n8n/README.md) |
 
-Auditoría de diseño en [`docs/auditoria-ux.md`](docs/auditoria-ux.md). Especificación en [`specs/`](specs/) (outcomes, requisitos, reglas, modelo de datos, arquitectura) y registro de IA en
-[`AI_LOG.md`](AI_LOG.md).
+Auditoría de diseño en [`docs/auditoria-ux.md`](docs/auditoria-ux.md). Especificación en [`specs/`](specs/) (outcomes, requisitos, reglas de negocio, modelo de datos, arquitectura, API y
+criterios de aceptación), registro de IA en [`AI_LOG.md`](AI_LOG.md), historial en [`CHANGELOG.md`](CHANGELOG.md) e
+instrucciones y *skills* del agente de desarrollo en [`CLAUDE.md`](CLAUDE.md) y [`.claude/skills/`](.claude/skills/).
 
 ## Tecnología (todo gratuito)
 
@@ -82,5 +83,8 @@ exlibris/
 │   ├── management/commands/datos_demo.py
 │   └── tests/
 ├── specs/                  ODD / SDD
+├── .claude/skills/         skills del agente de desarrollo
+├── CLAUDE.md               reglas del proyecto para el agente
+├── CHANGELOG.md            historial de cambios
 └── AI_LOG.md
 ```
