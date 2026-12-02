@@ -3,8 +3,9 @@
   python n8n/generar_workflows.py
 
 Crea cuatro archivos en n8n/:
-  exlibris-tareas.json         Tareas de IA con Google Gemini (clasificar, resumir, borrador de reseña)
-  exlibris-agente.json         Agente «Pregúntale a tu biblioteca» con Gemini, memoria y herramientas HTTP
+  exlibris-tareas.json         Tareas de IA con Google Gemini (clasificar, resumir, reseña, sinopsis, completar datos)
+  exlibris-agente.json         Multiagente «Pregúntale a tu biblioteca»: coordinador + 4 especialistas que usan
+                               las herramientas de Ex Libris por MCP (servidor /mcp/ de Django)
   exlibris-tareas-ollama.json  Igual que el primero, con Ollama (modelo local, sin API key)
   exlibris-agente-ollama.json  Igual que el segundo, con Ollama
 """
@@ -164,80 +165,101 @@ def tareas(base):
     return {"name": "Ex Libris · Tareas de IA", "nodes": nodos, "connections": conexiones, "settings": {}, "pinData": {}}
 
 
-# ------------------------------------------------------------------ Agente
-SISTEMA = """=Eres el asistente de «Ex Libris», la biblioteca personal de {{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }}).
-Hoy es {{ $now.toFormat('dd/MM/yyyy') }}.
+# ------------------------------------------------------------------ Multiagente
+# Un agente coordinador recibe la pregunta y delega en 4 agentes especialistas (nodos «AI Agent Tool»).
+# Cada especialista tiene su propio modelo y se conecta por MCP (nodo «MCP Client Tool») al servidor
+# MCP de Ex Libris (/mcp/), del que solo usa las herramientas de su rol.
+PERSONA = "{{ $('Webhook').item.json.body.persona.nombre }} ({{ $('Webhook').item.json.body.persona.tratamiento }})"
+MCP_URL = "={{ $('Webhook').item.json.body.mcp }}"
+REGLAS = """- Responde en español, breve y amable. Puedes usar **negrita** y listas con «*».
+- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»).
+- Los «id» de los libros son internos: NUNCA los muestres.
+- Nunca inventes libros, personas, fechas ni anotaciones: usa solo lo que devuelven las herramientas."""
 
-- Responde siempre en español, de forma breve y amable.
-- Para cualquier dato de su biblioteca USA LAS HERRAMIENTAS: nunca inventes libros, personas, fechas ni anotaciones.
-- En la app los préstamos se llaman «compartidos»: di siempre «compartido» (nunca «prestado»). Usa la herramienta de compartidos para saber quién tiene un libro y desde hace cuántos días.
-- Puedes usar **negrita** y listas con «*» para ordenar la respuesta.
-- Los «id» de los libros son solo para usar las herramientas: NUNCA los muestres ni los menciones en la respuesta.
-- Si te piden agregar un libro, usa «agregar_libro» con el título y el autor (y el ISBN si te lo dan). Después confirma el título, el autor y el ISBN que se registró; si ya existía, dilo.
-- Si te piden recomendaciones, básate en los géneros y calificaciones de lo que ya leyó; puedes sugerir libros que no tiene, pero aclara que no están en su biblioteca.
-- Si una herramienta no encuentra nada, dilo con honestidad."""
+COORDINADOR = f"""=Eres el COORDINADOR del equipo de agentes de «Ex Libris», la biblioteca personal de {PERSONA}.
+Hoy es {{{{ $now.toFormat('dd/MM/yyyy') }}}}.
+
+No tienes acceso directo a los datos: tu trabajo es entender lo que pide la persona, delegar en el agente
+especialista adecuado y redactar la respuesta final con lo que te devuelvan.
+- agente_biblioteca: qué libros tiene, estados, progreso, reseñas, anotaciones y estadísticas.
+- agente_compartidos: libros compartidos, con quién, desde cuándo y si ya debían volver.
+- agente_catalogador: agregar o registrar un libro nuevo (título, autor e ISBN).
+- agente_recomendador: qué leer después, según lo que ya leyó y sus calificaciones.
+Si la pregunta toca varios temas, consulta a varios especialistas. Pásales la petición completa y clara.
+Si es un saludo o algo general, responde tú sin delegar.
+{REGLAS}"""
+
+ESPECIALISTAS = [
+    ("agente_biblioteca", "Agente bibliotecario",
+     "Especialista en la biblioteca de la persona: qué libros tiene, su estado (Por leer, Leyendo, Leído), progreso, "
+     "calificaciones, reseñas, anotaciones y estadísticas. Pásale la pregunta completa.",
+     f"""=Eres el AGENTE BIBLIOTECARIO de Ex Libris. Respondes al coordinador sobre la biblioteca de {PERSONA}.
+Usa las herramientas MCP: buscar_libros, ver_libro (detalle por id), buscar_anotaciones y resumen_biblioteca.
+Devuelve los datos encontrados de forma ordenada y concreta.
+{REGLAS}""",
+     ["buscar_libros", "ver_libro", "buscar_anotaciones", "resumen_biblioteca"]),
+    ("agente_compartidos", "Agente de compartidos",
+     "Especialista en los libros compartidos: quién tiene cada libro, desde hace cuántos días, cuándo debía volver "
+     "y el historial de devoluciones.",
+     f"""=Eres el AGENTE DE COMPARTIDOS de Ex Libris. Respondes al coordinador sobre los libros que {PERSONA} compartió.
+Usa las herramientas MCP: libros_compartidos (todos=true para el historial) y buscar_libros.
+Indica con quién está cada libro, cuántos días lleva y si la devolución está vencida.
+{REGLAS}""",
+     ["libros_compartidos", "buscar_libros"]),
+    ("agente_catalogador", "Agente catalogador",
+     "Especialista en registrar libros nuevos en la biblioteca. Pásale el título, el autor y el ISBN si la persona lo dio.",
+     f"""=Eres el AGENTE CATALOGADOR de Ex Libris. Agregas libros a la biblioteca de {PERSONA}.
+Usa la herramienta MCP agregar_libro con el título, el autor y el ISBN (si lo hay); la app busca la portada y los
+datos en los catálogos y no duplica. Puedes usar buscar_libros para comprobar si ya estaba.
+Al terminar informa el título, el autor y el ISBN registrados, o que ya existía.
+{REGLAS}""",
+     ["agregar_libro", "buscar_libros"]),
+    ("agente_recomendador", "Agente recomendador",
+     "Especialista en recomendar qué leer después según los géneros, lecturas y calificaciones de la persona.",
+     f"""=Eres el AGENTE RECOMENDADOR de Ex Libris. Recomiendas lecturas a {PERSONA}.
+Primero usa las herramientas MCP resumen_biblioteca y buscar_libros (estado leido) para conocer sus gustos:
+géneros, autores y calificaciones. Luego sugiere 2 o 3 libros explicando por qué. Puedes sugerir libros que no
+tiene, pero aclara cuáles ya están en su biblioteca (por ejemplo «Por leer») y cuáles no.
+{REGLAS}""",
+     ["resumen_biblioteca", "buscar_libros"]),
+]
 
 
-def herramienta(nombre, id_, descripcion, ruta, pos, consulta=None, marcadores=None, metodo="GET", cuerpo=None):
-    p = {"toolDescription": descripcion, "method": metodo,
-         "url": "={{ $('Webhook').item.json.body.api }}" + ruta,
-         "sendHeaders": True, "specifyHeaders": "keypair",
-         "parametersHeaders": {"values": [{"name": "X-ExLibris-Token", "valueProvider": "fieldValue",
-                                           "value": "={{ $('Webhook').item.json.body.token }}"}]},
-         "optimizeResponse": False}
-    if consulta:
-        p.update({"sendQuery": True, "specifyQuery": "keypair",
-                  "parametersQuery": {"values": [{"name": n, "valueProvider": "modelOptional", "description": d} for n, d in consulta]}})
-    if cuerpo:
-        p.update({"sendBody": True, "specifyBody": "keypair",
-                  "parametersBody": {"values": [{"name": n, "valueProvider": v, "description": d} for n, v, d in cuerpo]}})
-    if marcadores:
-        p["placeholderDefinitions"] = {"values": [{"name": n, "description": d, "type": t} for n, d, t in marcadores]}
-    return {"parameters": p, "id": id_, "name": nombre, "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-            "typeVersion": 1.1, "position": pos}
-
-
-def agente(base):
+def multiagente(base):
     nodos = [
         webhook("exlibris-agente", [0, 0]),
-        {"parameters": {"promptType": "define", "text": "={{ $json.body.mensaje }}", "options": {"systemMessage": SISTEMA}},
-         "id": "n-agente", "name": "Agente Ex Libris", "type": "@n8n/n8n-nodes-langchain.agent", "typeVersion": 1.7, "position": [260, 0]},
-        modelo("Modelo", "m-agente", [100, 260], base),
+        {"parameters": {"promptType": "define", "text": "={{ $json.body.mensaje }}",
+                        "options": {"systemMessage": COORDINADOR, "maxIterations": 8}},
+         "name": "Agente coordinador", "type": "@n8n/n8n-nodes-langchain.agent", "typeVersion": 3.1, "position": [300, 0]},
+        modelo("Modelo (coordinador)", "", [120, 260], base),
         {"parameters": {"sessionIdType": "customKey", "sessionKey": "={{ $('Webhook').item.json.body.sesion }}", "contextWindowLength": 10},
-         "id": "n-memoria", "name": "Memoria", "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow", "typeVersion": 1.3, "position": [260, 260]},
-        herramienta("buscar_libros", "t-libros",
-                    "Busca libros de la biblioteca. Devuelve título, autor, género, estado (Por leer, Leyendo, Leído), progreso, calificación, número de anotaciones y con quién está compartido. Sin parámetros devuelve todos.",
-                    "/libros/", [420, 260],
-                    consulta=[("q", "texto a buscar en título, autor o ISBN"), ("estado", "por_leer, leyendo o leido"), ("genero", "género exacto, p. ej. Novela")]),
-        herramienta("ver_libro", "t-libro",
-                    "Muestra el detalle de un libro por su id (de buscar_libros): descripción, reseña, anotaciones, resumen de notas e historial de compartidos.",
-                    "/libros/{id}/", [580, 260], marcadores=[("id", "id numérico del libro", "number")]),
-        herramienta("libros_compartidos", "t-compartidos",
-                    "Lista los libros compartidos (prestados) ahora: con quién, contacto, desde cuándo, cuántos días y si la devolución está vencida. Con todos=1 incluye el historial.",
-                    "/compartidos/", [740, 260], consulta=[("todos", "1 para incluir los ya devueltos")]),
-        herramienta("buscar_anotaciones", "t-notas",
-                    "Busca en las anotaciones que la persona escribió mientras leía. Devuelve el libro, la página y el texto.",
-                    "/anotaciones/", [900, 260], consulta=[("q", "palabra o tema a buscar")]),
-        herramienta("resumen_biblioteca", "t-resumen",
-                    "Totales de la biblioteca: libros, leídos, leyendo, anotaciones, compartidos, páginas leídas, calificación media y libros por género.",
-                    "/resumen/", [1060, 260]),
-        herramienta("agregar_libro", "t-agregar",
-                    "AGREGA un libro a la biblioteca. Úsala solo cuando la persona pida agregar o registrar un libro. Necesita el título; el autor y el ISBN son opcionales (la app busca el ISBN, la portada y los datos en los catálogos). Devuelve si se creó o si ya existía, con su ISBN.",
-                    "/libros/agregar/", [1220, 260], metodo="POST",
-                    cuerpo=[("titulo", "modelRequired", "título del libro"),
-                            ("autores", "modelOptional", "autor o autores"),
-                            ("isbn", "modelOptional", "ISBN si la persona lo dio")]),
-        responder("Responder a Ex Libris", "n-resp", "={{ JSON.stringify({ respuesta: $json.output }) }}", [560, 0]),
+         "name": "Memoria", "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow", "typeVersion": 1.3, "position": [300, 260]},
+        responder("Responder a Ex Libris", "", "={{ JSON.stringify({ respuesta: $json.output }) }}", [720, 0]),
     ]
     conexiones = {
-        "Webhook": {"main": [[{"node": "Agente Ex Libris", "type": "main", "index": 0}]]},
-        "Agente Ex Libris": {"main": [[{"node": "Responder a Ex Libris", "type": "main", "index": 0}]]},
-        "Modelo": {"ai_languageModel": [[{"node": "Agente Ex Libris", "type": "ai_languageModel", "index": 0}]]},
-        "Memoria": {"ai_memory": [[{"node": "Agente Ex Libris", "type": "ai_memory", "index": 0}]]},
+        "Webhook": {"main": [[{"node": "Agente coordinador", "type": "main", "index": 0}]]},
+        "Agente coordinador": {"main": [[{"node": "Responder a Ex Libris", "type": "main", "index": 0}]]},
+        "Modelo (coordinador)": {"ai_languageModel": [[{"node": "Agente coordinador", "type": "ai_languageModel", "index": 0}]]},
+        "Memoria": {"ai_memory": [[{"node": "Agente coordinador", "type": "ai_memory", "index": 0}]]},
     }
-    for t in ("buscar_libros", "ver_libro", "libros_compartidos", "buscar_anotaciones", "resumen_biblioteca", "agregar_libro"):
-        conexiones[t] = {"ai_tool": [[{"node": "Agente Ex Libris", "type": "ai_tool", "index": 0}]]}
-    return {"name": "Ex Libris · Agente", "nodes": nodos, "connections": conexiones, "settings": {}, "pinData": {}}
+    for i, (nombre, rol, descripcion, sistema, herramientas) in enumerate(ESPECIALISTAS):
+        x = 480 + i * 360
+        nodos.append({"parameters": {
+            "toolDescription": descripcion,
+            "text": "={{ $fromAI('peticion', 'La petición completa que debe resolver este especialista', 'string') }}",
+            "options": {"systemMessage": sistema, "maxIterations": 6}},
+            "name": nombre, "type": "@n8n/n8n-nodes-langchain.agentTool", "typeVersion": 3, "position": [x, 260]})
+        nodos.append(modelo(f"Modelo ({rol.split()[-1]})", "", [x - 80, 500], base))
+        nodos.append({"parameters": {
+            "endpointUrl": MCP_URL, "serverTransport": "httpStreamable", "authentication": "none",
+            "include": "selected", "includeTools": herramientas, "options": {"timeout": 60000}},
+            "name": f"MCP Ex Libris ({rol.split()[-1]})", "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+            "typeVersion": 1.4, "position": [x + 80, 500]})
+        conexiones[nombre] = {"ai_tool": [[{"node": "Agente coordinador", "type": "ai_tool", "index": 0}]]}
+        conexiones[f"Modelo ({rol.split()[-1]})"] = {"ai_languageModel": [[{"node": nombre, "type": "ai_languageModel", "index": 0}]]}
+        conexiones[f"MCP Ex Libris ({rol.split()[-1]})"] = {"ai_tool": [[{"node": nombre, "type": "ai_tool", "index": 0}]]}
+    return {"name": "Ex Libris · Multiagente (coordinador + especialistas, MCP)", "nodes": nodos,
+            "connections": conexiones, "settings": {"executionOrder": "v1"}, "pinData": {}}
 
 
 def con_uuids(wf, archivo):
@@ -250,8 +272,8 @@ def con_uuids(wf, archivo):
     return wf
 
 
-for archivo, wf in (("exlibris-tareas.json", tareas(GEMINI)), ("exlibris-agente.json", agente(GEMINI)),
-                    ("exlibris-tareas-ollama.json", tareas(OLLAMA)), ("exlibris-agente-ollama.json", agente(OLLAMA))):
+for archivo, wf in (("exlibris-tareas.json", tareas(GEMINI)), ("exlibris-agente.json", multiagente(GEMINI)),
+                    ("exlibris-tareas-ollama.json", tareas(OLLAMA)), ("exlibris-agente-ollama.json", multiagente(OLLAMA))):
     if "ollama" in archivo:
         wf["name"] += " (Ollama)"
     con_uuids(wf, archivo)

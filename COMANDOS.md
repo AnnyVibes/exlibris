@@ -66,6 +66,7 @@ Debe responder con `genero` y `etiquetas`.
 | `python manage.py datos_demo --ejemplos` | Carga 8 libros de ejemplo en `demo` (borra los que tenga) |
 | `python manage.py changepassword demo` | Cambiar la contraseña de una cuenta |
 | `python manage.py test` | Correr las pruebas automáticas |
+| `python manage.py token_mcp demo --horas 8` | Token para conectar un cliente MCP (Claude Desktop/Code) a `http://localhost:8000/mcp/` |
 
 ---
 

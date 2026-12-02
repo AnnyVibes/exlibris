@@ -4,15 +4,15 @@ Proyecto final de **Tópicos Especiales II** (Prof. Regis Rivera) · Anllelina V
 
 Aplicación web en Django, usable desde el celular, para registrar libros **escaneando su código ISBN con la cámara**
 o escribiéndolo a mano, con los datos traídos automáticamente de Open Library / Google Books; llevar una biblioteca
-virtual con **reseñas**, **anotaciones con conteo**, **control de préstamos** y **estadísticas**; y (fase 2) un agente de
-**IA generativa** con n8n + LLM gratuito.
+virtual con **reseñas**, **anotaciones con conteo**, **control de préstamos** y **estadísticas**; y (fase 2) **IA generativa con multiagentes**: un agente coordinador y 4 especialistas en n8n + LLM gratuito,
+conectados a la biblioteca por **MCP** (servidor `/mcp/` de Django).
 
 ## Estado
 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Biblioteca, escáner, ISBN manual, catálogo, reseñas, anotaciones, préstamos, estadísticas, diseño, pruebas y CI | ✅ |
-| 2 | IA: clasificar, resumir anotaciones, borrador de reseña, agente conversacional (n8n + Gemini/Ollama) | ✅ — ver [`n8n/README.md`](n8n/README.md) |
+| 2 | IA: 5 tareas (clasificar, resumir, reseña, sinopsis, completar datos) y **multiagente** (coordinador + 4 especialistas) con **servidor MCP** (n8n + Gemini/Ollama) | ✅ — ver [`n8n/README.md`](n8n/README.md) |
 
 Auditoría de diseño en [`docs/auditoria-ux.md`](docs/auditoria-ux.md). Especificación en [`specs/`](specs/) (outcomes, requisitos, reglas, modelo de datos, arquitectura) y registro de IA en
 [`AI_LOG.md`](AI_LOG.md).

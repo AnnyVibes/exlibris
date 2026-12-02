@@ -31,7 +31,7 @@ CONTENEDORES = {
     "g_acceso": (290, 110, 230, 430, "Acceso (HTTPS)", "acceso", False),
     "g_django": (550, 110, 560, 610, "Ex Libris · Django 5.2 (Python)", "django", False),
     "g_apis": (1150, 110, 420, 200, "APIs públicas de libros (gratis, sin key)", "externo", False),
-    "g_ia": (1150, 340, 420, 380, "IA generativa · fase 2 (n8n)", "ia", False),
+    "g_ia": (1150, 340, 420, 380, "IA generativa · multiagentes (n8n)", "ia", False),
     "g_dev": (30, 760, 1540, 190, "Ciclo de desarrollo asistido por IA", "dev", False),
 }
 NODOS = {
@@ -51,21 +51,21 @@ NODOS = {
     "modelos": (570, 445, 520, 70, "Modelos (ORM de Django)\nLibro · Reseña · Anotación · Compartido · Perfil · Librero", "capa", False),
     "sqlite": (570, 610, 160, 85, "SQLite\nbase de datos", "datos", False),
     "media": (750, 610, 160, 85, "Media\nportadas subidas\n(Pillow)", "datos", False),
-    "api": (930, 610, 160, 85, "API /api/ia/\ntoken firmado · consulta\ny agregar libro", "datos", False),
+    "api": (930, 610, 160, 85, "Servidor MCP /mcp/\n6 herramientas · token\n(+ API /api/ia/)", "datos", False),
     "openlib": (1170, 170, 180, 90, "Open Library\ndatos y portada", "externo", False),
     "gbooks": (1370, 170, 180, 90, "Google Books\nrespaldo", "externo", False),
-    "n8n": (1170, 385, 380, 66, "n8n en Docker (gratis)\n2 webhooks: tareas y agente", "ia", False),
-    "ia_agente": (1170, 468, 120, 58, "Agente\nchat + agregar", "ia", False),
-    "ia_clas": (1300, 468, 120, 58, "Clasificar\ngénero + etiquetas", "ia", False),
-    "ia_comp": (1430, 468, 120, 58, "Completar\ndatos del libro", "ia", False),
-    "ia_res": (1170, 534, 120, 58, "Resumir\nanotaciones", "ia", False),
-    "ia_borr": (1300, 534, 120, 58, "Borrador\nde reseña", "ia", False),
-    "ia_sin": (1430, 534, 120, 58, "Sinopsis\nsin spoilers", "ia", False),
-    "llm": (1170, 615, 380, 90, "LLM gratuito\nGoogle Gemini 3.5 Flash (capa gratuita)\no Ollama (modelo local)", "ia", False),
+    "n8n": (1170, 378, 380, 58, "n8n en Docker (gratis)\nwebhooks: tareas y multiagente", "ia", False),
+    "coord": (1170, 446, 380, 54, "Agente coordinador\nmemoria · delega en especialistas", "ia", False),
+    "e_bib": (1170, 510, 92, 56, "Biblioteca\nagente", "ia", False),
+    "e_com": (1266, 510, 92, 56, "Compartidos\nagente", "ia", False),
+    "e_cat": (1362, 510, 92, 56, "Catalogador\nagente", "ia", False),
+    "e_rec": (1458, 510, 92, 56, "Recomienda\nagente", "ia", False),
+    "tareas": (1170, 576, 380, 46, "5 tareas (cadenas LLM)\nclasificar · resumir · reseña · sinopsis · completar", "ia", False),
+    "llm": (1170, 632, 380, 76, "LLM gratuito\nGoogle Gemini 3.5 Flash (capa gratuita)\no Ollama (modelo local)", "ia", False),
     "spec": (60, 815, 220, 100, "Especificación\nODD / SDD (specs/)\nrequisitos y reglas", "dev", False),
     "claude": (370, 815, 220, 100, "Claude Code\nagente de desarrollo\n(plan Pro)", "dev", False),
     "github": (680, 815, 220, 100, "GitHub\nrepositorio exlibris", "dev", False),
-    "ci": (990, 815, 220, 100, "GitHub Actions\nCI: 165 pruebas\nen cada push", "dev", False),
+    "ci": (990, 815, 220, 100, "GitHub Actions\nCI: 176 pruebas\nen cada push", "dev", False),
     "log": (1300, 815, 240, 100, "AI_LOG.md\nrevisión humana: qué se\naceptó, modificó o rechazó", "dev", False),
 }
 # (origen, destino, etiqueta, puntos de la línea en el SVG, discontinua)
@@ -83,9 +83,10 @@ FLECHAS = [
     ("modelos", "media", "", [(830, 515), (830, 610)], False),
     ("s_cat", "g_apis", "HTTPS · JSON por ISBN", [(1090, 382), (1115, 382), (1115, 215), (1150, 215)], False),
     ("vistas", "n8n", "webhook", [(1090, 285), (1135, 285), (1135, 425), (1170, 425)], False),
-    ("n8n", "ia_clas", "", [(1360, 451), (1360, 468)], False),
-    ("ia_borr", "llm", "prompt / respuesta", [(1360, 592), (1360, 615)], False),
-    ("ia_agente", "api", "herramientas HTTP", [(1170, 497), (1130, 497), (1130, 652), (1090, 652)], False),
+    ("n8n", "coord", "", [(1360, 436), (1360, 446)], False),
+    ("coord", "e_com", "", [(1312, 500), (1312, 510)], False),
+    ("tareas", "llm", "", [(1360, 622), (1360, 632)], False),
+    ("e_bib", "api", "MCP · tools/call", [(1170, 538), (1130, 538), (1130, 652), (1090, 652)], False),
     ("spec", "claude", "guía", [(280, 865), (370, 865)], False),
     ("claude", "github", "commits", [(590, 865), (680, 865)], False),
     ("github", "ci", "push", [(900, 865), (990, 865)], False),
@@ -98,8 +99,7 @@ POS_ETIQUETA = {
     "HTTPS": (270, 262),
     "HTTPS · JSON por ISBN": (1360, 290),
     "webhook": (1236, 326),
-    "herramientas HTTP": (1072, 585),
-    "prompt / respuesta": (1452, 609),
+    "MCP · tools/call": (1072, 590),
 }
 
 
@@ -130,7 +130,7 @@ def svg():
         y0 = y + h / 2 - alto / 2 + 14
         for i, linea in enumerate(ls):
             if i == 0:
-                p.append(f'<text x="{x + w / 2}" y="{y0}" font-size="15" font-weight="700" fill="#1f2937" text-anchor="middle">{escape(linea)}</text>')
+                p.append(f'<text x="{x + w / 2}" y="{y0}" font-size="{12.5 if w < 100 else 15}" font-weight="700" fill="#1f2937" text-anchor="middle">{escape(linea)}</text>')
             else:
                 p.append(f'<text x="{x + w / 2}" y="{y0 + 4 + i * 17}" font-size="12.5" fill="#4b5563" text-anchor="middle">{escape(linea)}</text>')
     etiquetas = []
