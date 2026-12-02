@@ -35,7 +35,7 @@ commits, los issues (#9–#25) y el [CHANGELOG](CHANGELOG.md).
 | 18 | 27 nov | Diseño + IA | Inicio en el celular y acceso al agente | Tarjeta reorganizada y caja «Pregúntale a tu asistente» | ✅ |
 | 19 | 1 dic | Multiagentes + MCP | La guía pide multiagentes con roles y MCP | Servidor MCP en Django (`/mcp/`, 6 herramientas, token por persona); en n8n, coordinador con memoria y 4 especialistas, cada uno con su modelo y solo las herramientas de su rol. Probado con el cliente MCP oficial y n8n real | ✅ Probado por la autora con Gemini; revisó y fusionó el PR #1 |
 | 20 | 2 dic | Proceso | Backlog, historial de cambios, criterios de aceptación, skills e issues del trabajo previo | Issues #2–#6 y #9–#25 con etiquetas; `CHANGELOG.md`, `specs/acceptance-criteria.md`, `CLAUDE.md` y 3 skills | ✅ La autora fusionó el PR #8; descartó la tarea de los laboratorios y el despliegue |
-| 21 | 2 dic | Documentación | Modelo de datos, autoría de los commits desde una laptop prestada, presentación fuera del repositorio y este registro más breve | `specs/data-model.md` desde `models.py`, nota de autoría, `*.pptx` en `.gitignore` y AI_LOG agrupado por pantalla con la decisión de la autora en cada fila | ⏳ Revisión del PR #26 |
+| 21 | 2 dic | Documentación | Modelo de datos | `specs/data-model.md` desde `models.py`, nota de autoría, `*.pptx` en `.gitignore` y AI_LOG agrupado por pantalla con la decisión de la autora en cada fila |✅ La autora reviso la informacion |
 
 ## Resumen
 - **21 registros** (de 50 iniciales, agrupados por tema).
